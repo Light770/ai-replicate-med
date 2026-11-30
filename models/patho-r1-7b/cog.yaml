@@ -1,0 +1,19 @@
+build:
+  gpu: true
+  cuda: "12.4"
+  python_version: "3.11"
+  python_requirements: "requirements.txt"
+  run:
+    - command: >-
+        python -c "import os, pathlib;
+        from huggingface_hub import snapshot_download;
+        os.environ['HF_HUB_ENABLE_HF_TRANSFER'] = '1';
+        tok_path = pathlib.Path('/run/secrets/hf_token');
+        tok = tok_path.read_text().strip() if tok_path.exists() else '';
+        snapshot_download('WenchuanZhang/Patho-R1-7B', local_dir='/weights', ignore_patterns=['*.md'], token=(tok or None))" && rm -rf /root/.cache/huggingface
+      mounts:
+        - type: secret
+          id: hf_token
+          target: /run/secrets/hf_token
+image: "r8.im/light770/patho-r1-7b"
+run: "run.py:Runner"

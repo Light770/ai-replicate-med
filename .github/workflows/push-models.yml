@@ -1,0 +1,94 @@
+name: Build and Push Models to Replicate
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model to build and push"
+        required: true
+        default: "phikon-v2"
+        type: choice
+        options:
+          - phikon-v2
+          - cellpose-sam
+          - keep
+          - histoplus
+          - patho-r1-7b
+          - all
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        shell: bash
+        run: |
+          if [ "${{ inputs.model }}" = "all" ]; then
+            echo 'matrix=["phikon-v2","cellpose-sam","keep","histoplus","patho-r1-7b"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=["${{ inputs.model }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  push:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJson(needs.plan.outputs.matrix) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space on runner
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Check available disk space
+        run: df -h
+
+      - name: Install Cog
+        run: |
+          curl -fsSL -o /usr/local/bin/cog https://github.com/replicate/cog/releases/latest/download/cog_Linux_x86_64
+          chmod +x /usr/local/bin/cog
+          cog --version
+
+      - name: Authenticate to r8.im
+        env:
+          REPLICATE_CLI_AUTH_TOKEN: ${{ secrets.REPLICATE_CLI_AUTH_TOKEN }}
+          REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
+        run: |
+          if [ -n "$REPLICATE_CLI_AUTH_TOKEN" ]; then
+            printf '%s' "$REPLICATE_CLI_AUTH_TOKEN" | cog login --token-stdin
+          else
+            printf '%s' "$REPLICATE_API_TOKEN" | docker login r8.im -u light770 --password-stdin
+          fi
+
+      - name: Prepare build-time HF token secret
+        env:
+          HUGGING_FACE_HUB_TOKEN: ${{ secrets.HUGGING_FACE_HUB_TOKEN }}
+        run: |
+          umask 077
+          printf '%s' "$HUGGING_FACE_HUB_TOKEN" > /tmp/hf_token
+
+      - name: Cog push ${{ matrix.model }}
+        working-directory: models/${{ matrix.model }}
+        run: |
+          cog push r8.im/light770/${{ matrix.model }} \
+            --secret id=hf_token,src=/tmp/hf_token \
+            --progress=plain
+
+      - name: Clean up temporary secret
+        if: always()
+        run: rm -f /tmp/hf_token

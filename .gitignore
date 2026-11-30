@@ -1,0 +1,11 @@
+.env
+*.token
+__pycache__/
+*.pyc
+.cog/
+weights/
+*.safetensors
+*.pt
+*.bin
+.venv/
+.DS_Store

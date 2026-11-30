@@ -1,0 +1,27 @@
+build:
+  gpu: true
+  cuda: "12.4"
+  python_version: "3.11"
+  system_packages:
+    - "git"
+    - "openslide-tools"
+    - "libopenslide0"
+    - "libgl1"
+    - "libglib2.0-0"
+  python_requirements: "requirements.txt"
+  run:
+    - command: >-
+        python -c "import os, pathlib;
+        from huggingface_hub import hf_hub_download;
+        os.environ['HF_HUB_ENABLE_HF_TRANSFER'] = '1';
+        tok_path = pathlib.Path('/run/secrets/hf_token');
+        tok = tok_path.read_text().strip() if tok_path.exists() else '';
+        assert tok, 'HF token secret is required for gated repo Owkin-Bioptimus/histoplus';
+        os.makedirs('/weights', exist_ok=True);
+        [hf_hub_download('Owkin-Bioptimus/histoplus', fn, local_dir='/weights', token=tok) for fn in ('histoplus_cellvit_segmentor_20x.pt', 'histoplus_cellvit_segmentor_40x.pt')]" && rm -rf /root/.cache/huggingface
+      mounts:
+        - type: secret
+          id: hf_token
+          target: /run/secrets/hf_token
+image: "r8.im/light770/histoplus"
+run: "run.py:Runner"
