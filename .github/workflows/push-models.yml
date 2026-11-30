@@ -45,6 +45,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Free disk space on runner
+        if: matrix.model == 'patho-r1-7b'
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
@@ -70,9 +71,21 @@ jobs:
           REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
         run: |
           if [ -n "$REPLICATE_CLI_AUTH_TOKEN" ]; then
-            printf '%s' "$REPLICATE_CLI_AUTH_TOKEN" | cog login --token-stdin
+            printf '%s' "$REPLICATE_CLI_AUTH_TOKEN" | tr -d '\r\n' | cog login --token-stdin
           else
-            printf '%s' "$REPLICATE_API_TOKEN" | docker login r8.im -u light770 --password-stdin
+            python3 -c '
+          import base64, json, os, pathlib
+          tok = os.environ["REPLICATE_API_TOKEN"].strip()
+          cfg_path = pathlib.Path.home() / ".docker" / "config.json"
+          cfg_path.parent.mkdir(parents=True, exist_ok=True)
+          cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+          cfg.setdefault("auths", {})["r8.im"] = {
+              "auth": base64.b64encode(f"light770:{tok}".encode()).decode()
+          }
+          cfg_path.write_text(json.dumps(cfg, indent=2))
+          cfg_path.chmod(0o600)
+          print("Configured ~/.docker/config.json for r8.im as light770")
+          '
           fi
 
       - name: Prepare build-time HF token secret
@@ -80,7 +93,7 @@ jobs:
           HUGGING_FACE_HUB_TOKEN: ${{ secrets.HUGGING_FACE_HUB_TOKEN }}
         run: |
           umask 077
-          printf '%s' "$HUGGING_FACE_HUB_TOKEN" > /tmp/hf_token
+          printf '%s' "$HUGGING_FACE_HUB_TOKEN" | tr -d '\r\n' > /tmp/hf_token
 
       - name: Cog push ${{ matrix.model }}
         working-directory: models/${{ matrix.model }}
@@ -92,3 +105,4 @@ jobs:
       - name: Clean up temporary secret
         if: always()
         run: rm -f /tmp/hf_token
+

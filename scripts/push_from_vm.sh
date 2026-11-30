@@ -22,19 +22,31 @@ if ! command -v cog >/dev/null 2>&1; then
 fi
 
 if [ -n "${REPLICATE_CLI_AUTH_TOKEN:-}" ]; then
-  printf '%s' "${REPLICATE_CLI_AUTH_TOKEN}" | cog login --token-stdin
+  printf '%s' "${REPLICATE_CLI_AUTH_TOKEN}" | tr -d '\r\n' | cog login --token-stdin
 elif [ -n "${REPLICATE_API_TOKEN:-}" ]; then
-  printf '%s' "${REPLICATE_API_TOKEN}" | docker login r8.im -u light770 --password-stdin
+  python3 -c '
+import base64, json, os, pathlib
+tok = os.environ["REPLICATE_API_TOKEN"].strip()
+cfg_path = pathlib.Path.home() / ".docker" / "config.json"
+cfg_path.parent.mkdir(parents=True, exist_ok=True)
+cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+cfg.setdefault("auths", {})["r8.im"] = {
+    "auth": base64.b64encode(f"light770:{tok}".encode()).decode()
+}
+cfg_path.write_text(json.dumps(cfg, indent=2))
+cfg_path.chmod(0o600)
+'
 else
   echo "Set REPLICATE_CLI_AUTH_TOKEN or REPLICATE_API_TOKEN" >&2
   exit 1
 fi
 
 umask 077
-printf '%s' "${HUGGING_FACE_HUB_TOKEN:-}" > /tmp/hf_token
+printf '%s' "${HUGGING_FACE_HUB_TOKEN:-}" | tr -d '\r\n' > /tmp/hf_token
 trap 'rm -f /tmp/hf_token' EXIT
 
 cd "${MODEL_DIR}"
 cog push "r8.im/light770/${MODEL}" \
   --secret id=hf_token,src=/tmp/hf_token \
   --progress=plain
+
