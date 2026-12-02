@@ -109,15 +109,15 @@ class Runner(BaseRunner):
         augment: bool = Input(description="Use test-time augmentation", default=False),
     ) -> Output:
         img = io.imread(str(image))
+        img_in = (np.max(img) - img) if invert else img
         masks, _, _ = self.model.eval(
-            img,
+            img_in,
             diameter=diameter,
             flow_threshold=flow_threshold,
             cellprob_threshold=cellprob_threshold,
             min_size=min_size,
             max_size_fraction=max_size_fraction,
             normalize=normalize,
-            invert=invert,
             resample=resample,
             tile_overlap=tile_overlap,
             augment=augment,
@@ -137,3 +137,4 @@ class Runner(BaseRunner):
             mask_tif=Path(mask_out_path),
             cell_count=max_id,
         )
+
