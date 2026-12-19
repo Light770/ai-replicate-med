@@ -2,6 +2,8 @@
 
 Remote-built [Cog](https://github.com/replicate/cog) containers for **5 computational pathology & microscopy models** deployed under [`light770` on Replicate](https://replicate.com/light770), with weights baked into each container image at build time (zero local disk usage, zero runtime Hugging Face downloads on cold boot).
 
+![ai-replicate-med — 5 computational pathology & microscopy models on Replicate](./assets/models-overview.png)
+
 ## Deployed Models on Replicate
 
 | Model | Domain | Upstream Weights | Replicate | License / Gating |
